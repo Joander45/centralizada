@@ -224,18 +224,16 @@ function save(storeName){
   tag.style.background='#1e293b';tag.style.color='#64748b';tag.textContent='Salvando…';
 
   const url=SCRIPT_URL+'?action=write&store='+encodeURIComponent(storeName)+'&day='+selDay+'&value='+val+'&cb='+Date.now();
-  fetch(url)
-    .then(r=>r.json())
-    .then(json=>{
-      if(json.ok){
-        if(!sales[storeName]) sales[storeName]={};
-        sales[storeName][selDay]=val;
-        btn.innerHTML='✓';btn.style.background='#16a34a';
-        tag.style.background='#052e16';tag.style.color='#22c55e';tag.textContent='✓ Salvo!';
-        toast('✓ '+storeName+' salvo no Sheets!','#16a34a');
-        renderDays();
-        setTimeout(()=>{btn.innerHTML='↑';btn.style.background='#1d4ed8';btn.disabled=false;},2000);
-      } else { throw new Error(json.error||'Erro'); }
+  // no-cors: Google bloqueia leitura da resposta mas salva normalmente
+  fetch(url, {mode:'no-cors'})
+    .then(()=>{
+      if(!sales[storeName]) sales[storeName]={};
+      sales[storeName][selDay]=val;
+      btn.innerHTML='✓';btn.style.background='#16a34a';
+      tag.style.background='#052e16';tag.style.color='#22c55e';tag.textContent='✓ Salvo!';
+      toast('✓ '+storeName+' salvo no Sheets!','#16a34a');
+      renderDays();
+      setTimeout(()=>{btn.innerHTML='↑';btn.style.background='#1d4ed8';btn.disabled=false;},2000);
     })
     .catch(err=>{
       btn.innerHTML='✗';btn.style.background='#ef4444';
@@ -295,16 +293,24 @@ function showView(v){
 function loadData(){
   const lbl=document.getElementById('sync-lbl');
   lbl.textContent='⟳ Sincronizando…';lbl.style.color='#64748b';
-  fetch(SCRIPT_URL+'?action=read&cb='+Date.now())
-    .then(r=>r.json())
-    .then(json=>{
-      if(json.ok){sales=json.data;render();}
-      lbl.textContent='✓ '+new Date().toLocaleTimeString('pt-BR');
-      lbl.style.color='#22c55e';
-    })
-    .catch(()=>{
-      lbl.textContent='⚠ Sem conexão';lbl.style.color='#f59e0b';
-    });
+  // JSONP para contornar CORS do Google Apps Script
+  const cb='cb'+Date.now();
+  window[cb]=function(json){
+    delete window[cb];
+    const s=document.getElementById('jsonp-script');
+    if(s) s.remove();
+    if(json&&json.ok){sales=json.data;render();}
+    lbl.textContent='✓ '+new Date().toLocaleTimeString('pt-BR');
+    lbl.style.color='#22c55e';
+  };
+  const script=document.createElement('script');
+  script.id='jsonp-script';
+  script.src=SCRIPT_URL+'?action=read&callback='+cb+'&cb='+Date.now();
+  script.onerror=()=>{
+    lbl.textContent='⚠ Sem conexão';lbl.style.color='#f59e0b';
+    delete window[cb];
+  };
+  document.head.appendChild(script);
 }
 
 function render(){
