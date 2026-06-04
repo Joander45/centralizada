@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Centralizada — Vendas Junho 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#060b14;color:#e2e8f0;font-family:'DM Sans','Segoe UI',sans-serif}
+  ::-webkit-scrollbar{width:5px;height:5px}
+  ::-webkit-scrollbar-track{background:#0f172a}
+  ::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+  .btn{cursor:pointer;transition:all .15s;border:none;outline:none;font-family:'DM Sans',sans-serif}
+  .btn:hover{opacity:.88;transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .card{background:#0f172a;border:1px solid #1e293b;border-radius:12px}
+  .inp{background:#1e293b;border:1px solid #334155;border-radius:8px;color:#e2e8f0;padding:9px 12px;font-size:14px;font-family:'Space Mono',monospace;width:100%;transition:border .15s}
+  .inp:focus{outline:none;border-color:#3b82f6}
+  .tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}
+  .nav{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;border:1px solid transparent;font-family:'DM Sans',sans-serif}
+  .nav-on{background:#1d4ed8;color:#fff;border-color:#3b82f6}
+  .nav-off{background:transparent;color:#64748b;border-color:#1e293b}
+  .nav:hover{border-color:#3b82f6;color:#fff}
+  .pbar{height:5px;border-radius:3px;background:#1e293b;overflow:hidden}
+  .pfill{height:100%;border-radius:3px;transition:width .4s}
+  .srow{background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:14px 16px;transition:all .15s}
+  .srow:hover{border-color:#2d4a7a;background:#111b2e}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+  .fu{animation:fadeUp .2s ease}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .spin{display:inline-block;animation:spin .8s linear infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+  .blink{animation:blink 1.5s infinite}
+  .day-btn{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;border:1px solid;transition:all .12s;font-family:'DM Sans',sans-serif}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const { useState, useEffect, useCallback, useRef } = React;
+const h = React.createElement;
+
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzx5jF7WllzGrKcIadeVEJawXWBTjkOwszKQuXQjSAqe0ueb143BhbTTSnGFqfRGt4oIQ/exec";
+
+const STORES = [
+  { name:"FITFOOD LESTE",   meta:268870.06 },
+  { name:"FITFOOD OESTE",   meta:349014.01 },
+  { name:"FORNERIA LESTE",  meta:607542.91 },
+  { name:"FORNERIA OESTE",  meta:656017.08 },
+  { name:"GUTES LESTE",     meta:57522.68  },
+  { name:"NINHO",           meta:115228.97 },
+  { name:"HEINEKEN",        meta:1887260.97},
+  { name:"MR BEY LESTE",   meta:76600.00  },
+  { name:"MR BEY OESTE",   meta:76600.00  },
+  { name:"NESCAFE LESTE",  meta:531276.89 },
+  { name:"NESCAFE OESTE",  meta:255297.29 },
+  { name:"QUALYCON LESTE", meta:319929.51 },
+  { name:"QUALYCON OESTE", meta:396195.54 },
+  { name:"ROKKON LESTE",   meta:373574.26 },
+  { name:"SEARA OESTE",    meta:465352.02 },
+  { name:"GAROTO",         meta:195000.00 },
+];
+
+const TOTAL_DAYS = 30;
+const MONTH = "Junho 2026";
+
+const fmt = v => v==null?"—":"R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtK = v => {
+  if(v==null) return "—";
+  if(Math.abs(v)>=1e6) return "R$ "+(v/1e6).toFixed(2).replace(".",",")+"%M".replace("%","");
+  if(Math.abs(v)>=1e3) return "R$ "+(v/1e3).toFixed(1).replace(".",",")+"%K".replace("%","");
+  return fmt(v);
+};
+const fmtM = v => {
+  if(v==null) return "—";
+  if(Math.abs(v)>=1e6) return "R$ "+(v/1e6).toFixed(2).replace(".",",")+"M";
+  if(Math.abs(v)>=1e3) return "R$ "+(v/1e3).toFixed(1).replace(".",",")+"K";
+  return fmt(v);
+};
+const pctFmt = (a,b) => b?((a/b)*100).toFixed(1)+"%":"—";
+
+const today = new Date();
+const currentDay = (today.getMonth()===5 && today.getFullYear()===2026) ? today.getDate() : 1;
+
+async function apiRead() {
+  const res = await fetch(SCRIPT_URL+"?action=read");
+  const json = await res.json();
+  if(!json.ok) throw new Error(json.error||"Erro ao ler");
+  return json.data;
+}
+async function apiWrite(store,day,value) {
+  const res = await fetch(SCRIPT_URL, {method:"POST", body:JSON.stringify({action:"write",store,day,value})});
+  const json = await res.json();
+  if(!json.ok) throw new Error(json.error||"Erro ao salvar");
+  return json;
+}
+async function apiSetup() {
+  const res = await fetch(SCRIPT_URL+"?action=setup");
+  return await res.json();
+}
+
+const SC = {ok:"#22c55e",warning:"#f59e0b",danger:"#ef4444",neutral:"#475569"};
+const SB = {ok:"#052e16",warning:"#1c1003",danger:"#1c0505",neutral:"#0f172a"};
+const SL = {ok:"✓ No ritmo",warning:"⚠ Atenção",danger:"✗ Em risco",neutral:"· Sem dados"};
+
+function App() {
+  const [sales, setSales]         = useState({});
+  const [selectedDay, setDay]     = useState(currentDay);
+  const [inputs, setInputs]       = useState({});
+  const [view, setView]           = useState("dashboard");
+  const [loading, setLoading]     = useState(false);
+  const [syncState, setSyncState] = useState("idle");
+  const [syncMsg, setSyncMsg]     = useState("");
+  const [saving, setSaving]       = useState({});
+  const [setupDone, setSetupDone] = useState(false);
+  const [setupMsg, setSetupMsg]   = useState("");
+  const pollRef = useRef(null);
+
+  const loadSales = useCallback(async (silent=false) => {
+    if(!silent) setLoading(true);
+    setSyncState("syncing");
+    try {
+      const data = await apiRead();
+      setSales(data);
+      setSyncState("ok");
+      setSyncMsg("Sincronizado "+new Date().toLocaleTimeString("pt-BR"));
+    } catch(e) {
+      setSyncState("error");
+      setSyncMsg("Erro: "+e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSales();
+    pollRef.current = setInterval(()=>loadSales(true), 30000);
+    return ()=>clearInterval(pollRef.current);
+  }, [loadSales]);
+
+  useEffect(() => {
+    const d={};
+    STORES.forEach(s=>{
+      d[s.name]=sales[s.name]?.[selectedDay]!=null?String(sales[s.name][selectedDay]):"";
+    });
+    setInputs(d);
+  }, [selectedDay, sales]);
+
+  const handleSaveOne = async (storeName) => {
+    const raw = inputs[storeName];
+    const val = parseFloat(String(raw).replace(",","."));
+    if(isNaN(val)||val<0) return;
+    setSaving(p=>({...p,[storeName]:"saving"}));
+    try {
+      await apiWrite(storeName, selectedDay, val);
+      setSales(prev=>({...prev,[storeName]:{...(prev[storeName]||{}),[selectedDay]:val}}));
+      setSaving(p=>({...p,[storeName]:"ok"}));
+      setTimeout(()=>setSaving(p=>({...p,[storeName]:"idle"})),2000);
+    } catch(e) {
+      setSaving(p=>({...p,[storeName]:"error"}));
+      setTimeout(()=>setSaving(p=>({...p,[storeName]:"idle"})),3000);
+    }
+  };
+
+  const handleSetup = async () => {
+    setLoading(true);
+    setSetupMsg("");
+    try {
+      const r = await apiSetup();
+      setSetupDone(true);
+      setSetupMsg(r.msg||"Planilha configurada com sucesso!");
+      await loadSales();
+    } catch(e) {
+      setSetupMsg("Erro: "+e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const storeStats = STORES.map(s => {
+    const ds = sales[s.name]||{};
+    const entered = Object.keys(ds).map(Number).filter(d=>d<=selectedDay);
+    const totalSold = entered.reduce((sum,d)=>sum+ds[d],0);
+    const daysWithData = entered.length;
+    const avgDaily = daysWithData>0?totalSold/daysWithData:null;
+    const daysLeft = TOTAL_DAYS-selectedDay;
+    const projected = avgDaily!=null?totalSold+avgDaily*daysLeft:null;
+    const metaDiaria = s.meta/TOTAL_DAYS;
+    const remaining = s.meta-totalSold;
+    const neededDaily = daysLeft>0?remaining/daysLeft:null;
+    const status = projected==null?"neutral":projected>=s.meta?"ok":projected>=s.meta*0.9?"warning":"danger";
+    return {...s,totalSold,daysWithData,avgDaily,projected,metaDiaria,remaining,neededDaily,status};
+  });
+
+  const totalMeta = STORES.reduce((s,x)=>s+x.meta,0);
+  const totalSold = storeStats.reduce((s,x)=>s+x.totalSold,0);
+  const totalProj = storeStats.every(x=>x.projected!=null)?storeStats.reduce((s,x)=>s+(x.projected||0),0):null;
+
+  const days = Array.from({length:TOTAL_DAYS},(_,i)=>i+1);
+
+  // ── HEADER
+  const header = h("div",{style:{background:"#07101c",borderBottom:"1px solid #1e293b",marginBottom:0}},
+    h("div",{style:{maxWidth:1200,margin:"0 auto",padding:"0 20px",display:"flex",alignItems:"center",justifyContent:"space-between",height:58,flexWrap:"wrap",gap:8}},
+      h("div",{style:{display:"flex",alignItems:"center",gap:12}},
+        h("div",{style:{width:34,height:34,background:"linear-gradient(135deg,#1d4ed8,#7c3aed)",borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}},"📊"),
+        h("div",null,
+          h("div",{style:{fontFamily:"'Space Mono',monospace",fontWeight:700,fontSize:14,color:"#f1f5f9",letterSpacing:1}},"CENTRALIZADA"),
+          h("div",{style:{fontSize:11,color:"#334155"}},MONTH+" · Meta "+fmtM(totalMeta))
+        )
+      ),
+      h("div",{style:{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}},
+        h("div",{style:{fontSize:11,fontFamily:"'Space Mono',monospace",
+          color:syncState==="ok"?"#22c55e":syncState==="error"?"#ef4444":"#64748b"}},
+          syncState==="syncing"?h("span",{className:"blink"},"⟳ Sincronizando…"):
+          syncState==="ok"?"✓ "+syncMsg:
+          syncState==="error"?"✗ "+syncMsg:""
+        ),
+        h("button",{className:"btn",onClick:()=>loadSales(),
+          style:{background:"#1e293b",border:"1px solid #334155",color:"#94a3b8",padding:"6px 10px",borderRadius:7,fontSize:14}},"⟳"),
+        ...["dashboard","input","history","config"].map(v=>
+          h("button",{key:v,className:"nav "+(view===v?"nav-on":"nav-off"),onClick:()=>setView(v)},
+            v==="dashboard"?"📈 Painel":v==="input"?"✏️ Lançar":v==="history"?"📋 Histórico":"⚙ Config"
+          )
+        )
+      )
+    )
+  );
+
+  // ── DAY SELECTOR
+  const daySelector = h("div",{className:"card",style:{padding:"12px 16px",margin:"16px 20px 0",display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}},
+    h("div",{style:{fontSize:12,color:"#475569",fontWeight:700}},"DIA:"),
+    h("div",{style:{display:"flex",gap:5,flexWrap:"wrap",flex:1}},
+      ...days.map(d=>{
+        const has = STORES.some(s=>sales[s.name]?.[d]!=null);
+        const sel = d===selectedDay;
+        return h("button",{key:d,className:"day-btn",onClick:()=>setDay(d),style:{
+          background:sel?"#1d4ed8":has?"#0f2a4a":"#0f172a",
+          color:sel?"#fff":has?"#60a5fa":"#334155",
+          borderColor:sel?"#3b82f6":has?"#1e3a5f":"#1e293b",
+        }},d);
+      })
+    ),
+    h("div",{style:{fontSize:11,color:"#334155",fontFamily:"'Space Mono',monospace",whiteSpace:"nowrap"}},
+      "Dia "+selectedDay+"/"+TOTAL_DAYS+" · "+(TOTAL_DAYS-selectedDay)+"d restantes"
+    )
+  );
+
+  // ── DASHBOARD
+  const dashboard = h("div",{className:"fu",style:{padding:"16px 20px"}},
+    h("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10,marginBottom:16}},
+      ...[
+        {l:"Meta Total",v:fmtM(totalMeta),ic:"🎯",c:"#3b82f6"},
+        {l:"Vendido (D"+selectedDay+")",v:fmtM(totalSold),ic:"💰",c:"#22c55e"},
+        {l:"% Atingido",v:pctFmt(totalSold,totalMeta),ic:"📊",c:"#a78bfa"},
+        {l:"Projeção Final",v:totalProj!=null?fmtM(totalProj):"—",ic:"🔮",c:totalProj!=null&&totalProj>=totalMeta?"#22c55e":"#f59e0b"},
+        {l:"Faltam",v:fmtM(Math.max(0,totalMeta-totalSold)),ic:"⚡",c:"#ef4444"},
+        {l:"Dias Restantes",v:TOTAL_DAYS-selectedDay,ic:"📅",c:"#f59e0b"},
+      ].map(k=>h("div",{key:k.l,className:"card",style:{padding:"14px 16px"}},
+        h("div",{style:{fontSize:11,color:"#475569",fontWeight:600,marginBottom:4}},k.ic+" "+k.l.toUpperCase()),
+        h("div",{style:{fontSize:20,fontWeight:700,color:k.c,fontFamily:"'Space Mono',monospace"}},k.v)
+      ))
+    ),
+    h("div",{style:{display:"grid",gap:7}},
+      ...storeStats.map(s=>{
+        const prog = Math.min(100,(s.totalSold/s.meta)*100);
+        return h("div",{key:s.name,className:"srow"},
+          h("div",{style:{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}},
+            h("div",{style:{flex:"0 0 165px"}},
+              h("div",{style:{fontWeight:600,fontSize:13,color:"#f1f5f9"}},s.name),
+              h("div",{style:{fontSize:11,color:"#475569",marginTop:2}},"Meta: "+fmtM(s.meta))
+            ),
+            h("div",{style:{flex:1,minWidth:140}},
+              h("div",{style:{display:"flex",justifyContent:"space-between",marginBottom:4,fontSize:11,color:"#64748b"}},
+                h("span",null,"Vendido: ",h("b",{style:{color:"#60a5fa"}},fmtM(s.totalSold))),
+                h("span",null,prog.toFixed(1)+"%")
+              ),
+              h("div",{className:"pbar"},h("div",{className:"pfill",style:{width:prog+"%",background:SC[s.status]}}))
+            ),
+            h("div",{style:{flex:"0 0 130px",textAlign:"right"}},
+              h("div",{style:{fontSize:13,fontWeight:700,color:s.projected!=null?SC[s.status]:"#334155",fontFamily:"'Space Mono',monospace"}},
+                s.projected!=null?fmtM(s.projected):"—"
+              ),
+              h("span",{className:"tag",style:{background:SB[s.status],color:SC[s.status],marginTop:4,display:"block"}},SL[s.status])
+            ),
+            h("div",{style:{flex:"0 0 115px",textAlign:"right",fontSize:11,color:"#475569"}},
+              h("div",null,"Média: ",h("span",{style:{color:"#94a3b8"}},s.avgDaily!=null?fmtM(s.avgDaily):"—")),
+              h("div",null,"Precisa: ",h("span",{style:{color:"#f59e0b"}},s.neededDaily!=null&&s.neededDaily>0?fmtM(s.neededDaily):"—"))
+            )
+          )
+        );
+      })
+    )
+  );
+
+  // ── INPUT
+  const inputView = h("div",{className:"fu",style:{padding:"16px 20px"}},
+    h("div",{style:{marginBottom:14}},
+      h("div",{style:{fontSize:17,fontWeight:700,color:"#f1f5f9"}},"Lançar Vendas — Dia "+selectedDay),
+      h("div",{style:{fontSize:12,color:"#475569",marginTop:2}},"Digite o valor vendido e clique ↑ para salvar cada loja.")
+    ),
+    h("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(265px,1fr))",gap:10}},
+      ...STORES.map(s=>{
+        const stat = storeStats.find(x=>x.name===s.name);
+        const val  = inputs[s.name]||"";
+        const num  = parseFloat(String(val).replace(",","."));
+        const ok   = !isNaN(num)&&num>=s.meta/TOTAL_DAYS;
+        const sv   = saving[s.name]||"idle";
+        return h("div",{key:s.name,className:"card",style:{padding:"14px 16px"}},
+          h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:9}},
+            h("div",{style:{fontWeight:600,fontSize:13,color:"#f1f5f9"}},s.name),
+            h("span",{className:"tag",style:{
+              background:sv==="ok"?"#052e16":sv==="error"?"#1c0505":isNaN(num)||val===""?"#1e293b":ok?"#052e16":"#1c0505",
+              color:sv==="ok"?"#22c55e":sv==="error"?"#ef4444":isNaN(num)||val===""?"#475569":ok?"#22c55e":"#ef4444"
+            }},
+              sv==="saving"?h("span",{className:"spin"},"⟳"):
+              sv==="ok"?"✓ Salvo!":
+              sv==="error"?"✗ Erro":
+              isNaN(num)||val===""?"·":
+              ok?"▲ Acima":"▼ Abaixo"
+            )
+          ),
+          h("div",{style:{display:"flex",gap:8}},
+            h("input",{className:"inp",type:"number",
+              placeholder:fmt(s.meta/TOTAL_DAYS),value:val,
+              onChange:e=>setInputs(p=>({...p,[s.name]:e.target.value})),
+              onKeyDown:e=>{if(e.key==="Enter") handleSaveOne(s.name);},
+              style:{flex:1}}),
+            h("button",{className:"btn",onClick:()=>handleSaveOne(s.name),disabled:sv==="saving",
+              style:{background:"#1d4ed8",color:"#fff",padding:"0 14px",borderRadius:8,fontWeight:700,fontSize:16,flexShrink:0}},
+              sv==="saving"?h("span",{className:"spin"},"⟳"):"↑"
+            )
+          ),
+          h("div",{style:{display:"flex",justifyContent:"space-between",marginTop:6,fontSize:11,color:"#334155"}},
+            h("span",null,"Acum: ",h("b",{style:{color:"#60a5fa"}},fmtM(stat.totalSold))),
+            h("span",null,pctFmt(stat.totalSold,s.meta)+" da meta")
+          )
+        );
+      })
+    )
+  );
+
+  // ── HISTORY
+  const historyView = h("div",{className:"fu",style:{padding:"16px 20px",overflowX:"auto"}},
+    h("div",{style:{fontSize:17,fontWeight:700,color:"#f1f5f9",marginBottom:14}},"Histórico — "+MONTH),
+    h("div",{style:{overflowX:"auto"}},
+      h("table",{style:{width:"100%",borderCollapse:"collapse",fontSize:11,minWidth:900}},
+        h("thead",null,
+          h("tr",{style:{background:"#0f172a"}},
+            h("th",{style:{padding:"10px 14px",textAlign:"left",color:"#475569",fontWeight:700,borderBottom:"1px solid #1e293b",whiteSpace:"nowrap"}},"LOJA"),
+            ...days.map(d=>h("th",{key:d,style:{padding:"8px 4px",textAlign:"center",color:d===selectedDay?"#3b82f6":"#334155",fontWeight:700,borderBottom:"1px solid #1e293b",minWidth:58}},"D"+d)),
+            h("th",{style:{padding:"10px 14px",textAlign:"right",color:"#a78bfa",fontWeight:700,borderBottom:"1px solid #1e293b",whiteSpace:"nowrap"}},"TOTAL"),
+            h("th",{style:{padding:"10px 14px",textAlign:"right",color:"#22c55e",fontWeight:700,borderBottom:"1px solid #1e293b",whiteSpace:"nowrap"}},"% META")
+          )
+        ),
+        h("tbody",null,
+          ...storeStats.map((s,i)=>{
+            const md=s.meta/TOTAL_DAYS;
+            return h("tr",{key:s.name,style:{background:i%2===0?"#080f1c":"#0a1220",borderBottom:"1px solid #0d1520"}},
+              h("td",{style:{padding:"9px 14px",fontWeight:600,color:"#e2e8f0",whiteSpace:"nowrap"}},s.name),
+              ...days.map(d=>{
+                const v=sales[s.name]?.[d];
+                return h("td",{key:d,style:{padding:"6px 4px",textAlign:"right",fontFamily:"'Space Mono',monospace",
+                  color:v==null?"#1e293b":v>=md?"#22c55e":"#ef4444",
+                  background:d===selectedDay?"#0d1f3c":"transparent"}},
+                  v!=null?fmtM(v):"·"
+                );
+              }),
+              h("td",{style:{padding:"9px 14px",textAlign:"right",fontWeight:700,color:"#a78bfa",fontFamily:"'Space Mono',monospace",whiteSpace:"nowrap"}},fmtM(s.totalSold)),
+              h("td",{style:{padding:"9px 14px",textAlign:"right",fontWeight:700,whiteSpace:"nowrap",
+                color:s.totalSold>=s.meta?"#22c55e":s.totalSold>=s.meta*.9?"#f59e0b":"#ef4444"}},
+                pctFmt(s.totalSold,s.meta)
+              )
+            );
+          })
+        ),
+        h("tfoot",null,
+          h("tr",{style:{background:"#0f172a",borderTop:"2px solid #1e293b"}},
+            h("td",{style:{padding:"11px 14px",fontWeight:700,color:"#60a5fa"}},"TOTAL GERAL"),
+            ...days.map(d=>{
+              const t=STORES.reduce((sum,s)=>sum+(sales[s.name]?.[d]||0),0);
+              return h("td",{key:d,style:{padding:"6px 4px",textAlign:"right",fontFamily:"'Space Mono',monospace",fontSize:11,
+                color:t>0?"#60a5fa":"#1e293b",background:d===selectedDay?"#0d1f3c":"transparent"}},
+                t>0?fmtM(t):"·"
+              );
+            }),
+            h("td",{style:{padding:"11px 14px",textAlign:"right",fontWeight:700,color:"#a78bfa",fontFamily:"'Space Mono',monospace"}},fmtM(totalSold)),
+            h("td",{style:{padding:"11px 14px",textAlign:"right",fontWeight:700,color:"#60a5fa"}},pctFmt(totalSold,totalMeta))
+          )
+        )
+      )
+    )
+  );
+
+  // ── CONFIG
+  const configView = h("div",{className:"fu",style:{padding:"16px 20px"}},
+    h("div",{className:"card",style:{padding:28,maxWidth:600}},
+      h("div",{style:{fontSize:17,fontWeight:700,color:"#f1f5f9",marginBottom:6}},"⚙ Configuração do Google Sheets"),
+      h("div",{style:{fontSize:13,color:"#64748b",marginBottom:20}},
+        "Sua URL já está configurada. Se precisar trocar, cole a nova URL abaixo."
+      ),
+      h("div",{style:{background:"#0a1220",borderRadius:8,padding:"10px 14px",marginBottom:20,border:"1px solid #1e293b"}},
+        h("div",{style:{fontSize:11,color:"#475569",marginBottom:4}},"URL ATUAL:"),
+        h("div",{style:{fontSize:11,color:"#60a5fa",fontFamily:"'Space Mono',monospace",wordBreak:"break-all"}},SCRIPT_URL)
+      ),
+      h("div",{style:{borderTop:"1px solid #1e293b",paddingTop:20}}),
+      h("div",{style:{fontSize:14,color:"#f1f5f9",fontWeight:600,marginBottom:8}},"1ª vez usando? Crie as abas na planilha"),
+      h("div",{style:{fontSize:12,color:"#64748b",marginBottom:14}},
+        "Clique no botão abaixo para criar automaticamente uma aba para cada loja no seu Google Sheets."
+      ),
+      h("button",{className:"btn",onClick:handleSetup,disabled:loading,
+        style:{background:setupDone?"#16a34a":"#7c3aed",color:"#fff",padding:"11px 24px",borderRadius:9,fontWeight:700,fontSize:14,width:"100%"}},
+        loading?h("span",{className:"spin"},"⟳ Configurando…"):
+        setupDone?"✓ Planilha Configurada!":"🚀 Criar Abas na Planilha"
+      ),
+      setupMsg?h("div",{style:{marginTop:10,fontSize:12,color:setupDone?"#22c55e":"#ef4444",textAlign:"center"}},setupMsg):null,
+      h("div",{style:{marginTop:24,background:"#060b14",borderRadius:10,padding:16,border:"1px solid #1e293b"}},
+        h("div",{style:{fontSize:12,color:"#3b82f6",fontWeight:700,marginBottom:10}},"ℹ COMO FUNCIONA"),
+        ...[
+          "Os dados são salvos diretamente no Google Sheets em tempo real.",
+          "Cada loja tem sua própria aba na planilha.",
+          "A plataforma sincroniza automaticamente a cada 30 segundos.",
+          "Qualquer gerente com acesso a este arquivo pode lançar vendas.",
+        ].map((t,i)=>h("div",{key:i,style:{display:"flex",gap:8,marginBottom:6,fontSize:12}},
+          h("span",{style:{color:"#1d4ed8",fontWeight:700}},"•"),
+          h("span",{style:{color:"#94a3b8"}},t)
+        ))
+      )
+    )
+  );
+
+  return h("div",{style:{minHeight:"100vh",background:"#060b14",paddingBottom:48}},
+    header,
+    view!=="config" && daySelector,
+    view==="dashboard" && dashboard,
+    view==="input"     && inputView,
+    view==="history"   && historyView,
+    view==="config"    && configView
+  );
+}
+
+ReactDOM.render(React.createElement(App), document.getElementById("root"));
+</script>
+</body>
+</html>
